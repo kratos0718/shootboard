@@ -87,4 +87,15 @@ describe('crew double-booking', () => {
     const res = await as(token).patch(`/api/bookings/${other.body._id}`).send({ crew: [lakshmi, ravi] });
     expect(res.status).toBe(409);
   });
+
+  it('still blocks the crew once the first booking has been marked shot', async () => {
+    const shootDay = dayFromToday(0);
+    const first = await confirmedBooking(token, { crew: [ravi], eventDate: shootDay, slot: 'morning' });
+    const shot = await as(token).post(`/api/bookings/${first.body._id}/status`).send({ status: 'shot' });
+    expect(shot.status).toBe(200);
+
+    const second = await confirmedBooking(token, { clientName: 'Double booked', crew: [ravi], eventDate: shootDay, slot: 'morning' });
+    expect(second.status).toBe(409);
+    expect(second.body.error.message).toBe('Crew double-booking');
+  });
 });
