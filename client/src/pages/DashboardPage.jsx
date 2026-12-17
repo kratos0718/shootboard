@@ -24,7 +24,7 @@ export function DashboardPage() {
 
       <section className="pipeline" aria-label="Bookings by status">
         {STATUSES.map((status) => (
-          <Link key={status} to={`/bookings?status=${status}`} className={`pipeline-step step-${status}`}>
+          <Link key={status} to={`/bookings?status=${status}&when=all`} className={`pipeline-step step-${status}`}>
             <span className="pipeline-count">{data.counts[status]}</span>
             <span>{STATUS_LABELS[status]}</span>
           </Link>

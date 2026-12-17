@@ -12,13 +12,27 @@ export function BookingsPage() {
   // and the back button works as expected.
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
-  const { data, error, loading } = useApi(`/bookings?${params.toString()}`);
+  // The URL only ever says "past" or "all" explicitly; the default view
+  // (upcoming) is left out of the URL so a plain /bookings link stays clean.
+  const whenParam = params.get('when');
+  const when = whenParam === 'past' || whenParam === 'all' ? whenParam : 'upcoming';
+  const requestParams = new URLSearchParams(params);
+  requestParams.set('when', when);
+  const { data, error, loading } = useApi(`/bookings?${requestParams.toString()}`);
 
   function setFilter(name, value) {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
     next.delete('page'); // a new filter starts again at page 1
+    setParams(next);
+  }
+
+  function toggleWhen() {
+    const next = new URLSearchParams(params);
+    if (when === 'upcoming') next.set('when', 'past');
+    else next.delete('when');
+    next.delete('page');
     setParams(next);
   }
 
@@ -79,6 +93,9 @@ export function BookingsPage() {
           To
           <input type="date" value={params.get('to') ?? ''} onChange={(e) => setFilter('to', e.target.value)} />
         </label>
+        <button type="button" className="link-button" onClick={toggleWhen}>
+          {when === 'upcoming' ? 'Show past bookings' : 'Show upcoming bookings'}
+        </button>
         {filtered && (
           <button type="button" className="link-button" onClick={clearFilters}>Clear filters</button>
         )}
@@ -91,7 +108,15 @@ export function BookingsPage() {
       {data && (
         <>
           {data.items.length === 0 ? (
-            <p className="empty">{filtered ? 'No bookings match these filters.' : 'No bookings yet. Add the first one.'}</p>
+            <p className="empty">
+              {filtered
+                ? 'No bookings match these filters.'
+                : when === 'upcoming'
+                ? 'No upcoming bookings.'
+                : when === 'past'
+                ? 'No past bookings.'
+                : 'No bookings yet. Add the first one.'}
+            </p>
           ) : (
             <div className="table-wrap card">
               <table>

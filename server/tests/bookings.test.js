@@ -121,6 +121,49 @@ describe('reading bookings', () => {
   });
 });
 
+describe('filtering by when', () => {
+  beforeEach(async () => {
+    await as(token).post('/api/bookings').send(bookingInput({ clientName: 'Last Week', eventDate: dayFromToday(-7) }));
+    await as(token).post('/api/bookings').send(bookingInput({ clientName: 'Yesterday', eventDate: dayFromToday(-1) }));
+    await as(token).post('/api/bookings').send(bookingInput({ clientName: 'Today', eventDate: dayFromToday(0) }));
+    await as(token).post('/api/bookings').send(bookingInput({ clientName: 'Next Week', eventDate: dayFromToday(7) }));
+  });
+
+  const names = (res) => res.body.items.map((b) => b.clientName);
+
+  it('when=upcoming excludes yesterday but includes today and the future', async () => {
+    const res = await as(token).get('/api/bookings?when=upcoming');
+    expect(res.status).toBe(200);
+    expect(names(res)).toEqual(['Today', 'Next Week']);
+  });
+
+  it('when=past returns only bookings before today, newest first', async () => {
+    const res = await as(token).get('/api/bookings?when=past');
+    expect(res.status).toBe(200);
+    expect(names(res)).toEqual(['Yesterday', 'Last Week']);
+  });
+
+  it('when=all (the default) returns past and upcoming bookings together', async () => {
+    const expected = ['Last Week', 'Yesterday', 'Today', 'Next Week'];
+    expect(names(await as(token).get('/api/bookings?when=all'))).toEqual(expected);
+    expect(names(await as(token).get('/api/bookings'))).toEqual(expected);
+  });
+
+  it('keeps an explicit from/to inside the when window', async () => {
+    // to=+3 still cuts off next week; from=-3 still cuts off last week.
+    expect(names(await as(token).get(`/api/bookings?when=upcoming&to=${dayFromToday(3)}`))).toEqual(['Today']);
+    expect(names(await as(token).get(`/api/bookings?when=past&from=${dayFromToday(-3)}`))).toEqual(['Yesterday']);
+    // A from date earlier than today does not pull past bookings into "upcoming".
+    expect(names(await as(token).get(`/api/bookings?when=upcoming&from=${dayFromToday(-7)}`))).toEqual(['Today', 'Next Week']);
+  });
+
+  it('rejects an invalid when value', async () => {
+    const res = await as(token).get('/api/bookings?when=bogus');
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].field).toBe('when');
+  });
+});
+
 describe('editing and deleting', () => {
   it('recalculates the delivery date when the event type changes', async () => {
     const created = await as(token).post('/api/bookings').send(bookingInput({ eventDate: '2027-01-10' }));

@@ -28,9 +28,10 @@ export const TRANSITIONS = {
   cancelled: [],
 };
 
-// A crew member is only committed to a date once the booking is confirmed.
-// Enquiries do not hold a date, and cancelled bookings release it.
-export const BLOCKING_STATUSES = ['confirmed'];
+// A crew member is committed to a date from the moment the booking is
+// confirmed, through the shoot and on into editing and delivery. Only an
+// enquiry (never confirmed) or a cancelled booking leaves the date free.
+export const BLOCKING_STATUSES = ['confirmed', 'shot', 'editing', 'delivered'];
 
 // Finished bookings are kept as a record and cannot be edited.
 export const LOCKED_STATUSES = ['delivered', 'cancelled'];
