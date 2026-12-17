@@ -29,24 +29,35 @@ async function findBookingOr404(id) {
 
 // GET /api/bookings?status=&eventType=&from=&to=&q=&page=&limit=
 router.get('/', validate(bookingQuerySchema, 'query'), async (req, res) => {
-  const { status, eventType, from, to, q, page, limit } = req.valid.query;
+  const { status, eventType, from, to, q, when, page, limit } = req.valid.query;
 
   const filter = {};
   if (status) filter.status = status;
   if (eventType) filter.eventType = eventType;
-  if (from || to) {
-    filter.eventDate = {};
-    if (from) filter.eventDate.$gte = parseDay(from);
-    if (to) filter.eventDate.$lte = parseDay(to);
+  if (from || to || when !== 'all') filter.eventDate = {};
+  if (from) filter.eventDate.$gte = parseDay(from);
+  if (to) filter.eventDate.$lte = parseDay(to);
+  if (when === 'upcoming') {
+    const lowerBound = today();
+    if (!filter.eventDate.$gte || filter.eventDate.$gte < lowerBound) filter.eventDate.$gte = lowerBound;
+  }
+  if (when === 'past') {
+    const upperBound = today();
+    if (!filter.eventDate.$lte || filter.eventDate.$lte >= upperBound) {
+      delete filter.eventDate.$lte;
+      filter.eventDate.$lt = upperBound;
+    }
   }
   if (q) {
     const pattern = new RegExp(escapeRegex(q), 'i');
     filter.$or = [{ clientName: pattern }, { venue: pattern }, { clientPhone: pattern }];
   }
 
+  const sort = when === 'past' ? { eventDate: -1, createdAt: -1 } : { eventDate: 1, createdAt: 1 };
+
   const [items, total] = await Promise.all([
     Booking.find(filter)
-      .sort({ eventDate: 1, createdAt: 1 })
+      .sort(sort)
       .skip((page - 1) * limit)
       .limit(limit)
       .populate(crewFields),

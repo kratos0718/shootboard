@@ -80,6 +80,7 @@ export const bookingQuerySchema = z
     from: day.optional(),
     to: day.optional(),
     q: z.string().trim().max(80).optional(),
+    when: z.enum(['upcoming', 'past', 'all']).default('all'),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
