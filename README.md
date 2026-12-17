@@ -161,7 +161,7 @@ npm test
 - **Server (46 tests)**: every rule in `lib/rules.js`, and the API against a real MongoDB started in memory. The tests check the database after each write, not only the status code. They cover validation errors, auth, filters and paging, every pipeline rule, each clash case (full day against morning, morning and evening on the same day, cancelled bookings freeing the crew, re-checks after edits) and the dashboard numbers.
 - **Client (7 tests)**: the API helper (token, error shape, sign-out on 401, network failure) and the login page (setup mode, error message).
 
-To check that the tests catch real mistakes, I broke the slot-overlap rule on purpose: both the rule test and the clash test failed, as they should.
+To check that the tests catch real mistakes, the slot-overlap rule was broken on purpose: both the rule test and the clash test failed, as they should.
 
 ## AI development experience: Code0
 
