@@ -2,6 +2,8 @@
 
 A booking and delivery tracker for a photo and video studio, built with MongoDB, Express, React and Node.js.
 
+**Live demo:** https://shootboard-seven.vercel.app. Sign in as `admin@shootboard.test` / `Password123`. The demo data is shared, so other visitors may have changed it.
+
 ## The problem
 
 During wedding season, a small studio has to juggle three things at once:
@@ -91,6 +93,7 @@ server/src
   routes/              auth, crew, bookings, dashboard
   seed.js              a month of demo data relative to today
 server/tests           API and rule tests (in-memory MongoDB)
+api/index.mjs          Vercel serverless entry: the same Express app plus a cached MongoDB connection
 client/src
   lib/                 api helper, auth context, useApi hook, labels and date formatting
   components/          Layout, StatusBadge, ErrorBanner
@@ -156,6 +159,10 @@ npm run dev    # API on http://localhost:5050, web app on http://localhost:5173
 Open http://localhost:5173. With the demo data, sign in as `admin@shootboard.test` / `Password123`. Without it, the login page asks you to set up the studio and create the first account.
 
 The API uses port 5050 rather than 5000 because macOS uses port 5000 for AirPlay Receiver.
+
+## Deployment
+
+The live demo runs on Vercel with a free MongoDB Atlas database added through Vercel's MongoDB integration. `vercel.json` builds the React client as static files and sends every `/api/*` request to one serverless function, `api/index.mjs`. That function reuses the same Express app as the local server and keeps one MongoDB connection open between requests on a warm instance. Its settings are `MONGODB_URI` (set by the integration), `JWT_SECRET`, `STUDIO_TZ` and `VITE_DEMO_LOGIN=true`, which shows the demo login on the sign-in page. Every push to `main` deploys again.
 
 ## Tests
 
