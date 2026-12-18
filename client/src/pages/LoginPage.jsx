@@ -81,8 +81,8 @@ export function LoginPage() {
           {busy ? 'Please wait…' : needsSetup ? 'Create account' : 'Sign in'}
         </button>
 
-        {import.meta.env.DEV && !needsSetup && (
-          <p className="muted small">Demo data: admin@shootboard.test / Password123 (after npm run seed)</p>
+        {(import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === 'true') && !needsSetup && (
+          <p className="muted small">Demo login: admin@shootboard.test / Password123</p>
         )}
       </form>
     </div>
