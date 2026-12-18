@@ -14,21 +14,21 @@ The idea comes from my family's photo and video studio in Visakhapatnam. ShootBo
 
 ## Features
 
-- **Bookings**: create, edit, search and filter by status, event type and date range, with paging. Filters are kept in the URL, so a filtered list can be bookmarked.
-- **Upcoming and past views**: the bookings list opens on upcoming shoots (today onwards), with a toggle to past ones, newest first. The dashboard's status links show all dates, so their counts match.
-- **Status pipeline** with enforced rules:
+- Create, edit, search and filter bookings by status, event type and date range, with paging. Filters are kept in the URL, so a filtered list can be bookmarked.
+- The bookings list opens on upcoming shoots (today onwards), and a toggle shows past ones, newest first. The dashboard's status links show all dates, so their counts match.
+- Every booking follows a fixed status pipeline, and the server enforces it:
   - enquiry → confirmed → shot → editing → delivered, and enquiry or confirmed → cancelled. Any other move is refused.
   - A booking needs at least one crew member before it can be confirmed.
   - A shoot cannot be marked as shot before its date.
   - Delivered and cancelled bookings are locked. Only enquiries can be deleted, so the studio keeps a record of real work.
   - Every move is stored in the booking's history with who made it, when, and an optional note.
-- **Crew double-booking check**: when a booking is confirmed, or a confirmed booking's date, slot or crew changes, the server looks for another booking that holds the date (confirmed, shot, editing or delivered) on the same day, in an overlapping slot, with the same person. Only enquiries and cancelled bookings leave the date free. A full-day shoot overlaps both morning and evening. The error names the person and the booking they are already on.
-- **Delivery due dates** are worked out from the event type (for example 45 days after a wedding, 14 after a birthday) and recalculated when the date or type changes.
-- **Dashboard**: bookings per status, late deliveries with days late, confirmed shoots in the next 7 days, and each crew member's load for the next 30 days (MongoDB aggregation pipelines).
-- **Crew**: add people with a role, mark them inactive when they leave (they are never deleted, because old bookings refer to them).
-- **Accounts**: the first account sets up the studio. After that, only a signed-in member can add logins. Passwords are hashed with bcrypt, and sessions use JWTs.
+- Crew double-booking check. When a booking is confirmed, or a confirmed booking's date, slot or crew changes, the server looks for another booking that holds the date (confirmed, shot, editing or delivered) on the same day, in an overlapping slot, with the same person. Only enquiries and cancelled bookings leave the date free. A full-day shoot overlaps both morning and evening. The error names the person and the booking they are already on.
+- Delivery due dates are worked out from the event type (for example 45 days after a wedding, 14 after a birthday) and recalculated when the date or type changes.
+- The dashboard shows bookings per status, late deliveries with days late, confirmed shoots in the next 7 days, and each crew member's load for the next 30 days (MongoDB aggregation pipelines).
+- Crew members are added with a role and marked inactive when they leave. They are never deleted, because old bookings refer to them.
+- The first account sets up the studio. After that, only a signed-in member can add logins. Passwords are hashed with bcrypt, and sessions use JWTs.
 
-No prices are stored. That is deliberate: this is an operations tool, and the studio keeps quotes separately.
+ShootBoard stores no prices. It is an operations tool, and the studio keeps quotes separately.
 
 ## Screenshots
 
@@ -159,55 +159,59 @@ The API uses port 5050 rather than 5000 because macOS uses port 5000 for AirPlay
 npm test
 ```
 
-- **Server (52 tests)**: every rule in `lib/rules.js`, and the API against a real MongoDB started in memory. The tests check the database after each write, not only the status code. They cover validation errors, auth, filters and paging (including the upcoming/past filter and how it combines with from/to), every pipeline rule, each clash case (full day against morning, morning and evening on the same day, cancelled bookings freeing the crew, re-checks after edits, a shot booking still holding its crew) and the dashboard numbers.
-- **Client (9 tests)**: the API helper (token, error shape, sign-out on 401, network failure), the login page (setup mode, error message) and the bookings page (upcoming by default, the past toggle, all dates from a dashboard link).
+- Server, 52 tests: every rule in `lib/rules.js`, and the API against a real MongoDB started in memory. The tests check the database after each write, not only the status code. They cover validation errors, auth, filters and paging (including the upcoming/past filter and how it combines with from/to), every pipeline rule, each clash case (full day against morning, morning and evening on the same day, cancelled bookings freeing the crew, re-checks after edits, a shot booking still holding its crew) and the dashboard numbers.
+- Client, 9 tests: the API helper (token, error shape, sign-out on 401, network failure), the login page (setup mode, error message) and the bookings page (upcoming by default, the past toggle, all dates from a dashboard link).
 
 To check that the tests catch real mistakes, the slot-overlap rule was broken on purpose: both the rule test and the clash test failed, as they should.
 
 ## AI development experience: Code0
 
-I used Code0 (VS Code extension 2.3.4) with Claude as the provider, mostly in Planned mode, to add the upcoming/past view on the branch `feature/upcoming-view`. My rule was simple: Code0 proposes, I check it against the code or the running app, then I accept it or send it back. Every commit with Code0's code carries `Co-authored-by: Code-Zero`, so `git log` shows exactly what it wrote.
+I used Code0 (VS Code extension 2.3.4) with Claude as the provider, mostly in Planned mode, to add the upcoming/past view on the branch `feature/upcoming-view`. Before accepting anything, I checked Code0's answer against the code or the running app, and I sent it back when something was wrong. Every commit with Code0's code carries `Co-authored-by: Code-Zero`, so `git log` shows exactly what it wrote.
 
 ![Code0's plan for the upcoming/past view](docs/code0/plan.png)
 
-**1. Understanding the booking lifecycle.** I asked Code0 to trace a booking from the React form to MongoDB: create, confirm, and the double-booking check.
-- *How it helped:* a complete walk-through in 25 seconds, with files, functions and line numbers (`handleSubmit` at BookingFormPage.jsx:69, the status route at bookings.js:119, both `assertNoClash` calls).
-- *What I checked:* every cited line with `grep -n`.
-- *Outcome:* all correct, except that it said the clash check is called from "three places" and then listed the two that exist.
+### 1. Understanding the booking lifecycle
 
-**2. Building the upcoming/past view.** I described the feature (a `when` filter on GET /api/bookings and a toggle on the Bookings page) and asked for a plan first.
-- *How it helped:* the plan validated `when` with zod, kept the API default at `all` so old tests still pass, combined `when` with an explicit from/to instead of overwriting it, and sorted past bookings newest first. Its own plan check noticed the first draft had no test commands, and it resubmitted. After I approved it, Code0 built two tasks as two commits on my branch and ran both test suites.
-- *What I checked:* I read the diff, re-ran the tests and the build, and clicked through the running app.
-- *Outcome:* the server logic was right, but I found two bugs that the tests could not see. The dashboard's status links now opened the upcoming-only list, so Shot showed 0 bookings while the dashboard counted 2, and an empty upcoming list said "No bookings yet". I sent both back to Code0. It fixed them, and I confirmed the fix in the browser.
+I asked Code0 to trace a booking from the React form to MongoDB, covering create, confirm and the double-booking check. In 25 seconds it gave a full walk-through with files, functions and line numbers, such as `handleSubmit` at BookingFormPage.jsx:69, the status route at bookings.js:119 and both `assertNoClash` calls. I checked every cited line with `grep -n`. All of them were right. The one mistake: it said the clash check is called from "three places" and then listed the two that exist.
+
+### 2. Building the upcoming/past view
+
+I described the feature (a `when` filter on GET /api/bookings and a toggle on the Bookings page) and asked for a plan first. The plan validated `when` with zod, kept the API default at `all` so the old tests still pass, combined `when` with an explicit from/to instead of overwriting it, and sorted past bookings newest first. Code0's own plan check noticed that the first draft had no test commands, and the agent resubmitted it. After I approved the plan, Code0 built two tasks as two commits on my branch and ran both test suites.
+
+I read the diff, re-ran the tests and the build, and clicked through the running app. The server logic was right, but I found two bugs the tests could not see. The dashboard's status links now opened the upcoming-only list, so Shot showed 0 bookings while the dashboard counted 2. An empty upcoming list also said "No bookings yet". I sent both back to Code0, it fixed them, and I confirmed the fix in the browser.
 
 ![Approving the plan and choosing the branch to build on](docs/code0/build-on-branch.webp)
 
-**3. Tests for the new filter (Test Writer).** I asked for supertest tests in the style of the existing ones.
-- *How it helped:* four tests using the existing helpers (upcoming includes today and excludes yesterday, past is newest first, the default returns both, a bad value is a 400). It also said what it had not covered: `when` together with from/to.
-- *What I checked:* I broke the route three ways on purpose to see whether the tests notice.
-- *Outcome:* I kept all four and added a fifth for the gap it named. That turned out to matter: "ignore `to` for upcoming" was caught only by the added test.
+### 3. Tests for the new filter (Test Writer)
 
-**4. Hunting for bugs (Bug Hunter).** I pointed it at the booking routes and the clash check, with a focus on double-booking and dates.
-- *How it helped:* it found a real bug I had missed. Only confirmed bookings counted in the clash check, so once a job was marked shot, the same crew member could be confirmed on another booking for that day and slot. It also raised the known check-then-save race, and it checked the date code and found nothing wrong there.
-- *What I checked:* both findings against the code, and its line references.
-- *Outcome:* Code0 fixed the first one test-first. The new test failed with 200 before the change and passed after it. The race is listed under known limitations below.
+I asked for supertest tests in the style of the existing ones. Code0's Test Writer wrote four, using the existing helpers: upcoming includes today and excludes yesterday, past is newest first, the default returns both, and a bad value is a 400. It also said what it had not covered, which was `when` together with from/to.
 
-**5. Reviewing the branch (PR Reviewer).** I asked for a review of `feature/upcoming-view` against `main`.
-- *How it helped:* verdict "ready to raise". It verified its two notes against the code before reporting them: the new page logic had no client tests, and the "all dates" view is one-way.
-- *Outcome:* I added client tests for the Bookings page. The one-way view is a known limitation for now.
+To see whether the tests would notice real mistakes, I broke the route three ways on purpose. I kept all four tests and added a fifth for the gap it had named. Only that fifth test caught one of the breaks ("ignore `to` for upcoming").
 
-**What I took from it.** Code0 was fastest at reading and explaining code and at turning a precise request into a plan. Its suites passed every time, but the tests it ran only covered what it changed, so a green run never meant done: the dashboard bug lived in a file it had not touched. Small, specific requests with a test command in the plan gave the best results. One thing to watch: a new chat seemed to start in Auto mode, and one fix went in without a plan until I switched back to Planned.
+### 4. Hunting for bugs (Bug Hunter)
+
+I pointed the Bug Hunter at the booking routes and the clash check, focusing on double-booking and dates. It found a real bug I had missed: only confirmed bookings counted in the clash check, so once a job was marked shot, the same crew member could be confirmed on another booking for that day and slot. It also raised the check-then-save race that was already listed below, and it found nothing wrong in the date code.
+
+I checked both findings and its line references against the code. Code0 then fixed the first one test-first: the new test failed with 200 before the change and passed after it.
+
+### 5. Reviewing the branch (PR Reviewer)
+
+I asked for a review of `feature/upcoming-view` against `main`. The verdict was "ready to raise", with two notes that it had checked against the code before reporting: the new page logic had no client tests, and the "all dates" view is one-way. I added client tests for the Bookings page and listed the one-way view under known limitations.
+
+### What I learned
+
+Code0 was fastest at reading and explaining code and at turning a precise request into a plan. Its test runs passed every time, but they only covered the files it changed, and the dashboard bug was in a file it never touched. Small, specific requests with a test command in the plan worked best. A new chat seemed to start in Auto mode, and one fix went in without a plan until I switched back to Planned.
 
 ## Known limitations
 
-- **Two confirmations at the same moment.** The clash check reads and then writes. Two people confirming clashing bookings at the same instant could both succeed. For a studio with one or two people at the desk this is unlikely, but the proper fix is a unique index on a crew-day-slot reservation or a transaction.
-- **Token in localStorage.** Simple, but readable by any script on the page. An httpOnly cookie would be safer.
-- **No login rate limiting** and no password reset yet.
-- **One role.** Every signed-in member can do everything; there are no owner or staff permissions.
-- **Delivery days are set in code** (`DELIVERY_DAYS` in `lib/rules.js`), not from a settings page.
-- **Search uses a regular expression** on name, venue and phone. Fine for a studio's data, but a text index would be needed at a larger scale.
-- **One time zone per installation** (`STUDIO_TZ`).
-- **"All dates" is a one-way view.** A dashboard link opens the list on all dates; the toggle then goes to upcoming, and getting back to all dates needs the link again. Raised by the PR review; a three-way Upcoming / Past / All control would fix it.
+- Two confirmations at the same moment. The clash check reads and then writes. Two people confirming clashing bookings at the same instant could both succeed. For a studio with one or two people at the desk this is unlikely, but the proper fix is a unique index on a crew-day-slot reservation or a transaction.
+- The token is kept in localStorage. That is simple, but any script on the page can read it. An httpOnly cookie would be safer.
+- There is no login rate limiting and no password reset yet.
+- There is one role. Every signed-in member can do everything; there are no owner or staff permissions.
+- Delivery days are set in code (`DELIVERY_DAYS` in `lib/rules.js`). There is no settings page for them.
+- Search uses a regular expression on name, venue and phone. That is fine for one studio's data; a larger dataset would need a text index.
+- One installation has one time zone (`STUDIO_TZ`).
+- "All dates" is a one-way view. A dashboard link opens the list on all dates, the toggle then goes to upcoming, and getting back to all dates needs the link again. The PR review raised this; a three-way Upcoming / Past / All control would fix it.
 
 ## License
 
