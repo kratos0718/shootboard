@@ -32,13 +32,17 @@ ShootBoard stores no prices. It is an operations tool, and the studio keeps quot
 
 ## Screenshots
 
-| Dashboard | Bookings |
+| Dashboard | Bookings (upcoming, the default) |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Bookings](docs/screenshots/bookings.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Upcoming bookings](docs/screenshots/bookings.png) |
 
-| Double-booking refused | Booking form validation |
+| Past bookings, newest first | Double-booking refused |
 | --- | --- |
-| ![Clash](docs/screenshots/clash.png) | ![Validation](docs/screenshots/validation.png) |
+| ![Past bookings](docs/screenshots/past.png) | ![Clash](docs/screenshots/clash.png) |
+
+| Booking form validation |
+| --- |
+| ![Validation](docs/screenshots/validation.png) |
 
 ## Technologies
 
